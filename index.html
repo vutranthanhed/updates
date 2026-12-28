@@ -254,6 +254,12 @@
       margin: 0;
     }
 
+    .error-box {
+      background: #fef2f2 !important;
+      border-color: #fecaca !important;
+      color: #991b1b !important;
+    }
+
     @media (max-width: 860px) {
       .top-dashboard,
       .meta {
@@ -269,10 +275,10 @@
 <body>
   <header>
     <h1>TERECONET Professional Updates</h1>
-    <p class="subheading">Prepared by Dr Tran Thanh Vu vutranthanh@gmail.com</p>
+    <p class="subheading">Prepared by Dr Tran Thanh Vu &lt;vutranthanh@gmail.com&gt;</p>
 
     <div class="header-actions">
-      <!-- Your Apps Script Web App URL — replace if you ever redeploy -->
+      <!-- Your Apps Script Web App URL — replace if you ever create a new deployment -->
       <a class="subscribe-tag" href="https://script.google.com/macros/s/AKfycbyQFjkjR-eu-lrlTNUbMdzc8i1_nOZc7VMnoygjke3kVIBv9eB5KbeyOnxNO-RuW2-z/exec" target="_blank" rel="noopener">Subscribe for Weekly Emails</a>
       <span class="subscribe-note">Tip: if first email lands in Spam/Junk, mark as "Not spam".</span>
     </div>
@@ -296,17 +302,9 @@
     <p>Loading updates...</p>
   </div>
 
-  <script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
   <script>
-    // ─────────────────────────────────────────────────────────────
-    // HOW TO GET YOUR API KEY:
-    //   1. Go to https://console.firebase.google.com
-    //   2. Select your project (tereconet-updates)
-    //   3. Click the gear icon → Project settings
-    //   4. Scroll to "Your apps" → your Web app
-    //   5. Copy the apiKey value and paste it below
-    // ─────────────────────────────────────────────────────────────
     const firebaseConfig = {
       apiKey: "AIzaSyBXH_ojtLf549LPlveiwhA9cMEx-2e2I8E",
       authDomain: "tereconet-updates.firebaseapp.com",
@@ -321,10 +319,35 @@
     firebase.initializeApp(firebaseConfig);
     const db = firebase.database();
 
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function isSafeHttpUrl(url) {
+      return /^https?:\/\/\S+$/i.test(String(url || '').trim());
+    }
+
     function getLocalISODate() {
       const now = new Date();
       const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
       return local.toISOString().slice(0, 10);
+    }
+
+    function isValidISODate(str) {
+      return /^\d{4}-\d{2}-\d{2}$/.test(String(str || ''));
+    }
+
+    function diffDaysISO(fromISO, toISO) {
+      const a = fromISO.split('-').map(Number);
+      const b = toISO.split('-').map(Number);
+      const utcA = Date.UTC(a[0], a[1] - 1, a[2]);
+      const utcB = Date.UTC(b[0], b[1] - 1, b[2]);
+      return Math.round((utcB - utcA) / 86400000);
     }
 
     function formatDate(isoDate) {
@@ -341,11 +364,12 @@
 
       const firstDay = new Date(year, month, 1).getDay();
       const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const totalCells = Math.ceil((firstDay + daysInMonth) / 7) * 7;
 
       let html = '<table class="calendar-table"><tr><th>Su</th><th>Mo</th><th>Tu</th><th>We</th><th>Th</th><th>Fr</th><th>Sa</th></tr><tr>';
       let day = 1;
 
-      for (let i = 0; i < 42; i++) {
+      for (let i = 0; i < totalCells; i++) {
         if (i < firstDay || day > daysInMonth) {
           html += '<td></td>';
         } else {
@@ -353,89 +377,107 @@
           html += `<td ${isToday}>${day}</td>`;
           day++;
         }
-        if ((i + 1) % 7 === 0 && day <= daysInMonth) html += '</tr><tr>';
+        if ((i + 1) % 7 === 0 && i + 1 < totalCells) {
+          html += '</tr><tr>';
+        }
       }
       html += '</tr></table>';
       document.getElementById('calendar-wrapper').innerHTML = html;
     }
     renderCalendar();
 
-    db.ref('updates').on('value', (snapshot) => {
-      const container = document.getElementById('categorized-feed');
-      const urgentFeed = document.getElementById('urgent-feed');
-      container.innerHTML = '';
-      urgentFeed.innerHTML = '';
+    db.ref('updates').on(
+      'value',
+      (snapshot) => {
+        const container = document.getElementById('categorized-feed');
+        const urgentFeed = document.getElementById('urgent-feed');
+        container.innerHTML = '';
+        urgentFeed.innerHTML = '';
 
-      const updates = [];
-      snapshot.forEach((child) => {
-        updates.push({ id: child.key, ...child.val() });
-      });
-
-      const todayISO = getLocalISODate();
-      const activeUpdates = updates.filter(u => u && u.deadline && u.deadline >= todayISO);
-
-      if (activeUpdates.length === 0) {
-        container.innerHTML = '<p>No active updates at this time.</p>';
-        urgentFeed.innerHTML = '<p>No imminent deadlines.</p>';
-        return;
-      }
-
-      activeUpdates.sort((a, b) => a.deadline.localeCompare(b.deadline));
-
-      let urgentCount = 0;
-      activeUpdates.forEach(update => {
-        const today = new Date(todayISO + 'T00:00:00');
-        const dl = new Date(update.deadline + 'T00:00:00');
-        const diffDays = Math.ceil((dl - today) / (1000 * 60 * 60 * 24));
-
-        if (diffDays >= 0 && diffDays <= 5) {
-          urgentCount++;
-          urgentFeed.innerHTML += `
-            <div class="urgent-item">
-              <div class="urgent-title">${update.title || 'Untitled'}</div>
-              <div class="urgent-days">Deadline: ${formatDate(update.deadline)} (${diffDays === 0 ? 'Today' : diffDays + ' days left'})</div>
-            </div>
-          `;
-        }
-      });
-
-      if (urgentCount === 0) {
-        urgentFeed.innerHTML = '<p>No imminent deadlines.</p>';
-      }
-
-      const categories = {};
-      activeUpdates.forEach(update => {
-        const cat = update.category || 'Other Updates';
-        if (!categories[cat]) categories[cat] = [];
-        categories[cat].push(update);
-      });
-
-      Object.entries(categories).forEach(([categoryName, items]) => {
-        let sectionHtml = `
-          <div class="category-section">
-            <div class="category-heading">${categoryName}</div>
-        `;
-
-        items.forEach(update => {
-          sectionHtml += `
-            <div class="post">
-              <div class="title">${update.title || 'Untitled'}</div>
-              <div class="meta">
-                <div><strong>Date:</strong> ${formatDate(update.date)}</div>
-                <div><strong>Deadline:</strong> ${formatDate(update.deadline)}</div>
-                <div><strong>Location:</strong> ${update.location || 'N/A'}</div>
-                <div><strong>Editor(s):</strong><br>${(update.editor || 'N/A').replace(/\n/g, '<br>')}</div>
-              </div>
-              <div class="content">${(update.description || '').replace(/\n/g, '<br>')}</div>
-              ${update.link ? `<br><a href="${update.link}" target="_blank" rel="noopener noreferrer">View Original Call &rarr;</a>` : ''}
-            </div>
-          `;
+        const updates = [];
+        snapshot.forEach((child) => {
+          updates.push({ id: child.key, ...child.val() });
         });
 
-        sectionHtml += `</div>`;
-        container.innerHTML += sectionHtml;
-      });
-    });
+        const todayISO = getLocalISODate();
+        const activeUpdates = updates.filter(
+          (u) => u && isValidISODate(u.deadline) && u.deadline >= todayISO
+        );
+
+        if (activeUpdates.length === 0) {
+          container.innerHTML = '<p>No active updates at this time.</p>';
+          urgentFeed.innerHTML = '<p>No imminent deadlines.</p>';
+          return;
+        }
+
+        activeUpdates.sort((a, b) => a.deadline.localeCompare(b.deadline));
+
+        let urgentHtml = '';
+        activeUpdates.forEach((update) => {
+          const diffDays = diffDaysISO(todayISO, update.deadline);
+
+          if (diffDays >= 0 && diffDays <= 5) {
+            const label = diffDays === 0 ? 'Today' : (diffDays === 1 ? '1 day left' : `${diffDays} days left`);
+            urgentHtml += `
+              <div class="urgent-item">
+                <div class="urgent-title">${escapeHtml(update.title || 'Untitled')}</div>
+                <div class="urgent-days">Deadline: ${escapeHtml(formatDate(update.deadline))} (${escapeHtml(label)})</div>
+              </div>
+            `;
+          }
+        });
+
+        urgentFeed.innerHTML = urgentHtml || '<p>No imminent deadlines.</p>';
+
+        const categories = {};
+        activeUpdates.forEach((update) => {
+          const cat = update.category || 'Other Updates';
+          if (!categories[cat]) categories[cat] = [];
+          categories[cat].push(update);
+        });
+
+        let feedHtml = '';
+        Object.entries(categories).forEach(([categoryName, items]) => {
+          feedHtml += `
+            <div class="category-section">
+              <div class="category-heading">${escapeHtml(categoryName)}</div>
+          `;
+
+          items.forEach((update) => {
+            const editorHtml = escapeHtml(update.editor || 'N/A').replace(/\n/g, '<br>');
+            const descHtml = escapeHtml(update.description || '').replace(/\n/g, '<br>');
+            const linkHtml = isSafeHttpUrl(update.link)
+              ? `<br><a href="${escapeHtml(update.link.trim())}" target="_blank" rel="noopener noreferrer">View Original Call &rarr;</a>`
+              : '';
+
+            feedHtml += `
+              <div class="post">
+                <div class="title">${escapeHtml(update.title || 'Untitled')}</div>
+                <div class="meta">
+                  <div><strong>Date:</strong> ${escapeHtml(formatDate(update.date))}</div>
+                  <div><strong>Deadline:</strong> ${escapeHtml(formatDate(update.deadline))}</div>
+                  <div><strong>Location:</strong> ${escapeHtml(update.location || 'N/A')}</div>
+                  <div><strong>Editor(s):</strong><br>${editorHtml}</div>
+                </div>
+                <div class="content">${descHtml}</div>
+                ${linkHtml}
+              </div>
+            `;
+          });
+
+          feedHtml += `</div>`;
+        });
+
+        container.innerHTML = feedHtml;
+      },
+      (err) => {
+        const msg = escapeHtml((err && err.message) || 'Permission denied or network error.');
+        document.getElementById('urgent-feed').innerHTML =
+          `<p class="error-box">Could not load deadlines: ${msg}</p>`;
+        document.getElementById('categorized-feed').innerHTML =
+          `<p class="error-box">Could not load updates from Firebase: ${msg}. Please check Firebase Realtime Database read rules.</p>`;
+      }
+    );
   </script>
 </body>
 </html>
