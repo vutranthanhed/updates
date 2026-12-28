@@ -9,12 +9,13 @@
             font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
             background-color: #f9f9f9;
             color: #000;
-            max-width: 700px;
+            max-width: 760px;
             margin: 0 auto;
             padding: 40px 20px;
         }
         .container { background: #fff; border: 2px solid #000; padding: 30px; box-shadow: 6px 6px 0px #000; }
         h1 { margin-top: 0; border-bottom: 2px solid #000; padding-bottom: 10px; text-transform: uppercase; }
+        h2 { margin-top: 36px; border-bottom: 2px solid #000; padding-bottom: 8px; text-transform: uppercase; font-size: 1.05em; }
         label { display: block; font-weight: bold; margin-top: 20px; text-transform: uppercase; font-size: 0.85em; }
         input, select, textarea {
             width: 100%; padding: 12px; margin-top: 5px;
@@ -23,16 +24,54 @@
         .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
         button {
             background: #000; color: #fff; border: none;
-            padding: 15px 20px; margin-top: 30px; font-weight: bold; cursor: pointer;
+            padding: 15px 20px; margin-top: 20px; font-weight: bold; cursor: pointer;
             width: 100%; text-transform: uppercase; letter-spacing: 1px;
         }
-        button:hover { background: #333; }
+        button:hover:not(:disabled) { background: #333; }
+        button:disabled { opacity: 0.55; cursor: not-allowed; }
         #admin-panel { display: none; }
         #status-msg { margin-top: 15px; font-weight: bold; text-align: center; }
         .secondary-btn {
             background: #fff !important;
             color: #000 !important;
             border: 2px solid #000 !important;
+        }
+        .secondary-btn:hover:not(:disabled) { background: #f0f0f0 !important; }
+        .post-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 12px;
+            border: 1px solid #d4d4d4;
+            margin-top: 10px;
+            background: #fafafa;
+        }
+        .post-row-title { font-weight: bold; margin-bottom: 4px; }
+        .post-row-meta { font-size: 0.85em; color: #444; }
+        .badge-expired {
+            display: inline-block;
+            background: #b91c1c;
+            color: #fff;
+            font-size: 0.72em;
+            font-weight: bold;
+            padding: 2px 6px;
+            margin-left: 6px;
+            text-transform: uppercase;
+        }
+        .delete-btn {
+            width: auto;
+            margin-top: 0;
+            padding: 8px 12px;
+            font-size: 0.78em;
+            background: #b91c1c;
+            color: #fff;
+            flex-shrink: 0;
+        }
+        .delete-btn:hover:not(:disabled) { background: #991b1b; }
+        .hint { font-size: 0.85em; color: #555; margin-top: 8px; }
+        @media (max-width: 600px) {
+            .grid-2 { grid-template-columns: 1fr; }
         }
     </style>
 </head>
@@ -41,57 +80,68 @@
         <h1>TERECONET Admin Portal</h1>
 
         <div id="login-section">
-            <label>Email</label>
-            <input type="email" id="email" placeholder="admin@example.com" />
-            <label>Password</label>
-            <input type="password" id="password" />
-            <button onclick="login()">Log In</button>
+            <form id="login-form">
+                <label for="email">Email</label>
+                <input type="email" id="email" placeholder="admin@example.com" required autocomplete="username" />
+                <label for="password">Password</label>
+                <input type="password" id="password" required autocomplete="current-password" />
+                <button type="submit" id="login-btn">Log In</button>
+            </form>
             <p id="login-err" style="color: red; text-align: center;"></p>
         </div>
 
         <div id="admin-panel">
             <p>Publish a new professional update. Select the category and ensure the deadline is accurate.</p>
 
-            <label>Category</label>
-            <select id="category">
-                <option value="Journal Call">Journal Call</option>
-                <option value="Book Chapter Call">Book Chapter Call</option>
-                <option value="Conference Call">Conference Call</option>
-                <option value="Professional Development">Professional Development</option>
-                <option value="Other">Other</option>
-            </select>
+            <form id="publish-form">
+                <label for="category">Category</label>
+                <select id="category">
+                    <option value="Journal Call">Journal Call</option>
+                    <option value="Book Chapter Call">Book Chapter Call</option>
+                    <option value="Conference Call">Conference Call</option>
+                    <option value="Professional Development">Professional Development</option>
+                    <option value="Other">Other</option>
+                </select>
 
-            <label>Title</label>
-            <input type="text" id="title" placeholder="e.g., Call for Papers: Special Issue" />
+                <label for="title">Title</label>
+                <input type="text" id="title" required placeholder="e.g., Call for Papers: Special Issue" />
 
-            <div class="grid-2">
-                <div>
-                    <label>Date (Publish/Event Date)</label>
-                    <input type="date" id="date" />
+                <div class="grid-2">
+                    <div>
+                        <label for="date">Date (Publish/Event Date)</label>
+                        <input type="date" id="date" />
+                    </div>
+                    <div>
+                        <label for="deadline">Deadline</label>
+                        <input type="date" id="deadline" required />
+                    </div>
                 </div>
-                <div>
-                    <label>Deadline</label>
-                    <input type="date" id="deadline" />
-                </div>
-            </div>
 
-            <label>Location</label>
-            <input type="text" id="location" placeholder="e.g., University of Danang, Vietnam (or Online)" />
+                <label for="location">Location</label>
+                <input type="text" id="location" placeholder="e.g., University of Danang, Vietnam (or Online)" />
 
-            <label>Editor(s) / Organizer(s)</label>
-            <textarea id="editor" rows="2" placeholder="List editors or organizers..."></textarea>
+                <label for="editor">Editor(s) / Organizer(s)</label>
+                <textarea id="editor" rows="2" placeholder="List editors or organizers..."></textarea>
 
-            <label>Link to Original Call</label>
-            <input type="url" id="link" placeholder="https://..." />
+                <label for="link">Link to Original Call</label>
+                <input type="url" id="link" placeholder="https://..." />
 
-            <label>Description</label>
-            <textarea id="description" rows="6" placeholder="Provide full details, requirements, and themes here..."></textarea>
+                <label for="description">Description</label>
+                <textarea id="description" rows="6" required placeholder="Provide full details, requirements, and themes here..."></textarea>
 
-            <button onclick="postUpdate()">Publish Update</button>
-            <button class="secondary-btn" onclick="cleanupExpiredPosts()">Delete Expired Posts Now</button>
+                <button type="submit" id="publish-btn">Publish Update</button>
+            </form>
+
+            <button type="button" class="secondary-btn" id="cleanup-btn" onclick="cleanupExpiredPosts()">Delete Expired Posts Now</button>
+            <p class="hint">Expired posts are no longer auto-deleted on login so recently posted items can still appear in that week's email digest until you choose to remove them.</p>
             <p id="status-msg"></p>
 
-            <button onclick="logout()" class="secondary-btn">Log Out</button>
+            <h2>Published Updates</h2>
+            <div id="posts-list">
+                <p class="hint">Loading published updates...</p>
+            </div>
+
+            <button type="button" onclick="logout()" class="secondary-btn">Log Out</button>
         </div>
     </div>
 
@@ -114,6 +164,17 @@
         const auth = firebase.auth();
         const db = firebase.database();
 
+        let updatesListener = null;
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
         function getLocalISODate() {
             const now = new Date();
             const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
@@ -126,33 +187,100 @@
             el.style.color = color;
         }
 
-        auth.onAuthStateChanged(async (user) => {
+        function startPostsListener() {
+            stopPostsListener();
+            const ref = db.ref('updates');
+            updatesListener = ref.on(
+                'value',
+                (snapshot) => {
+                    const listEl = document.getElementById('posts-list');
+                    const items = [];
+                    snapshot.forEach((child) => {
+                        items.push({ id: child.key, ...(child.val() || {}) });
+                    });
+
+                    if (items.length === 0) {
+                        listEl.innerHTML = '<p class="hint">No updates in database yet.</p>';
+                        return;
+                    }
+
+                    const todayISO = getLocalISODate();
+                    items.sort((a, b) => String(a.deadline || '9999-99-99').localeCompare(String(b.deadline || '9999-99-99')));
+
+                    listEl.innerHTML = items.map((item) => {
+                        const isExpired = item.deadline && item.deadline < todayISO;
+                        return `
+                            <div class="post-row">
+                                <div>
+                                    <div class="post-row-title">
+                                        ${escapeHtml(item.title || 'Untitled')}
+                                        ${isExpired ? '<span class="badge-expired">Expired</span>' : ''}
+                                    </div>
+                                    <div class="post-row-meta">
+                                        ${escapeHtml(item.category || 'Other')} &middot; Deadline: ${escapeHtml(item.deadline || 'N/A')}
+                                    </div>
+                                </div>
+                                <button type="button" class="delete-btn" data-id="${escapeHtml(item.id)}">Delete</button>
+                            </div>
+                        `;
+                    }).join('');
+
+                    listEl.querySelectorAll('.delete-btn').forEach((btn) => {
+                        btn.addEventListener('click', () => deletePost(btn.getAttribute('data-id')));
+                    });
+                },
+                (err) => {
+                    document.getElementById('posts-list').innerHTML =
+                        `<p style="color:red;">Could not load posts: ${escapeHtml((err && err.message) || 'Permission denied')}</p>`;
+                }
+            );
+        }
+
+        function stopPostsListener() {
+            if (updatesListener) {
+                db.ref('updates').off('value', updatesListener);
+                updatesListener = null;
+            }
+        }
+
+        auth.onAuthStateChanged((user) => {
             if (user) {
                 document.getElementById('login-section').style.display = 'none';
                 document.getElementById('admin-panel').style.display = 'block';
                 document.getElementById('login-err').innerText = '';
-                // Auto cleanup once on login
-                await cleanupExpiredPosts(true);
+                startPostsListener();
             } else {
+                stopPostsListener();
                 document.getElementById('login-section').style.display = 'block';
                 document.getElementById('admin-panel').style.display = 'none';
             }
         });
 
-        function login() {
+        document.getElementById('login-form').addEventListener('submit', (ev) => {
+            ev.preventDefault();
+            const btn = document.getElementById('login-btn');
             const e = document.getElementById('email').value.trim();
             const p = document.getElementById('password').value;
             document.getElementById('login-err').innerText = '';
-            auth.signInWithEmailAndPassword(e, p).catch(err => {
-                document.getElementById('login-err').innerText = err.message;
-            });
-        }
+            btn.disabled = true;
+            btn.textContent = 'Logging In...';
+
+            auth.signInWithEmailAndPassword(e, p)
+                .catch(err => {
+                    document.getElementById('login-err').innerText = err.message;
+                })
+                .finally(() => {
+                    btn.disabled = false;
+                    btn.textContent = 'Log In';
+                });
+        });
 
         function logout() {
             auth.signOut();
         }
 
-        function postUpdate() {
+        document.getElementById('publish-form').addEventListener('submit', (ev) => {
+            ev.preventDefault();
             const user = auth.currentUser;
             if (!user) {
                 setStatus("Please log in first.", "red");
@@ -173,6 +301,10 @@
                 return;
             }
 
+            const btn = document.getElementById('publish-btn');
+            btn.disabled = true;
+            btn.textContent = 'Publishing...';
+
             db.ref('updates').push({
                 category,
                 title,
@@ -191,13 +323,30 @@
                 setTimeout(() => setStatus(''), 4000);
             }).catch(err => {
                 setStatus("Error: " + err.message, "red");
+            }).finally(() => {
+                btn.disabled = false;
+                btn.textContent = 'Publish Update';
             });
+        });
+
+        async function deletePost(id) {
+            if (!id || !auth.currentUser) return;
+            if (!confirm('Delete this update permanently?')) return;
+            try {
+                await db.ref('updates/' + id).remove();
+                setStatus('Update deleted.', 'green');
+                setTimeout(() => setStatus(''), 3000);
+            } catch (err) {
+                setStatus('Delete error: ' + err.message, 'red');
+            }
         }
 
-        async function cleanupExpiredPosts(silent = false) {
+        async function cleanupExpiredPosts() {
             const user = auth.currentUser;
             if (!user) return;
 
+            const btn = document.getElementById('cleanup-btn');
+            btn.disabled = true;
             const todayISO = getLocalISODate();
 
             try {
@@ -213,14 +362,21 @@
                     }
                 });
 
-                if (count > 0) {
-                    await db.ref('updates').update(updatesToDelete);
-                    if (!silent) setStatus(`Deleted ${count} expired post(s).`, "green");
-                } else if (!silent) {
+                if (count === 0) {
                     setStatus("No expired posts found.", "green");
+                    return;
                 }
+
+                if (!confirm(`Delete ${count} expired post(s)? They will also be removed from future weekly digests.`)) {
+                    return;
+                }
+
+                await db.ref('updates').update(updatesToDelete);
+                setStatus(`Deleted ${count} expired post(s).`, "green");
             } catch (err) {
-                if (!silent) setStatus("Cleanup error: " + err.message, "red");
+                setStatus("Cleanup error: " + err.message, "red");
+            } finally {
+                btn.disabled = false;
             }
         }
     </script>
